@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Citizen Dashboard - Fix My City</title>
+    
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom styling -->
+    <link rel="stylesheet" href="css/app.css">
+    
+    <style>
+        /* Specific layouts for the dashboard sub-views */
+        .dashboard-content-area {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 30px;
+            display: none;
+            animation: slideDown 0.5s ease-out forwards;
+        }
+        .dashboard-content-area.active {
+            display: block;
+        }
+        .charts-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 30px;
+            margin-top: 30px;
+        }
+        .chart-box {
+            background-color: var(--white);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border-color);
+        }
+        .chart-box h3 {
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+            font-weight: 700;
+        }
+        .bottom-metrics-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 30px;
+        }
+        .report-form-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: var(--white);
+            border-radius: 24px;
+            padding: 40px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border-color);
+        }
+        .image-preview-box {
+            width: 100%;
+            height: 150px;
+            border: 2px dashed var(--border-color);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            margin-top: 10px;
+            cursor: pointer;
+            overflow: hidden;
+        }
+        .image-preview-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .live-feed-list {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .map-section-full {
+            height: calc(100vh - 70px);
+            width: 100%;
+            position: relative;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Transitive Navigation Bar -->
+    <nav class="navbar">
+        <a href="#" class="logo">
+            <i class="fa-solid fa-city" style="color: var(--cyan-accent); margin-right: 10px;"></i>
+            Fix<span>My</span>City <span style="font-size: 0.75rem; background: rgba(0, 235, 255, 0.15); color: var(--cyan-accent); padding: 2px 8px; border-radius: 10px; margin-left: 10px; font-weight: 600;">Beta</span>
+        </a>
+        <ul class="nav-links">
+            <li><a href="#" id="tab-btn-dashboard" class="active" onclick="switchDashboardTab('dashboard')">Dashboard</a></li>
+            <li><a href="#" id="tab-btn-report" onclick="switchDashboardTab('report')">Report Issue</a></li>
+            <li><a href="#" id="tab-btn-feed" onclick="switchDashboardTab('feed')">Live Feed</a></li>
+            <li><a href="#" id="tab-btn-map" onclick="switchDashboardTab('map')">Map</a></li>
+            <li><a href="#" id="tab-btn-rankings" onclick="switchDashboardTab('rankings')">Rankings</a></li>
+        </ul>
+        <div class="nav-auth">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <div class="user-avatar" id="header-avatar" style="width: 38px; height: 38px; font-size: 0.95rem;">U</div>
+                <div style="display: flex; flex-direction: column;">
+                    <span style="color: var(--white); font-weight: 600; font-size: 0.9rem;" id="header-username">Citizen User</span>
+                    <span class="points-badge" id="header-points" style="margin-top: 0; padding: 1px 6px; font-size: 0.7rem;">0 XP</span>
+                </div>
+            </div>
+            <button class="btn btn-outline" style="padding: 6px 15px; font-size: 0.85rem;" onclick="logout()">Logout</button>
+        </div>
+    </nav>
+
+    <!-- MAIN SECTIONS -->
+
+    <!-- 1. DASHBOARD VIEW (Statistics and Charts) -->
+    <div id="view-dashboard" class="dashboard-content-area active">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+            <div>
+                <h1 style="font-weight: 800; font-size: 2rem;">Overview</h1>
+                <p id="dashboard-date" style="color: var(--text-muted); font-size: 0.95rem; font-weight: 500;">Wednesday, 24 June 2026</p>
+            </div>
+            <button class="btn btn-outline" onclick="loadDashboardStats()" style="color: var(--text-dark); border-color: var(--border-color); background-color: var(--white);">
+                <i class="fa-solid fa-rotate"></i> Refresh
+            </button>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-label">Total Issues</span>
+                <div class="stat-number" id="stats-total">0</div>
+                <div style="color: var(--success); font-size: 0.8rem; font-weight: 600; margin-top: 5px;"><i class="fa-solid fa-caret-up"></i> +12 this week</div>
+            </div>
+            <div class="stat-card resolved-card">
+                <span class="stat-label">Resolved</span>
+                <div class="stat-number" id="stats-resolved">0</div>
+                <div style="color: var(--success); font-size: 0.8rem; font-weight: 600; margin-top: 5px;"><i class="fa-solid fa-caret-up"></i> +8 this week</div>
+            </div>
+            <div class="stat-card pending-card">
+                <span class="stat-label">In Progress</span>
+                <div class="stat-number" id="stats-progress">0</div>
+                <div style="color: var(--danger); font-size: 0.8rem; font-weight: 600; margin-top: 5px;"><i class="fa-solid fa-caret-down"></i> -3 since Mon</div>
+            </div>
+            <div class="stat-card citizens-card">
+                <span class="stat-label">Active Citizens</span>
+                <div class="stat-number" id="stats-citizens">1.2k</div>
+                <div style="color: var(--success); font-size: 0.8rem; font-weight: 600; margin-top: 5px;"><i class="fa-solid fa-caret-up"></i> +94 this month</div>
+            </div>
+        </div>
+
+        <!-- Charts row -->
+        <div class="charts-row">
+            <div class="chart-box">
+                <h3>Issues by category</h3>
+                <div style="height: 250px; width: 100%; position: relative;">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-box">
+                <h3>Status split</h3>
+                <div style="height: 250px; width: 100%; position: relative;">
+                    <canvas id="statusChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Resolution rate & Recent activity -->
+        <div class="bottom-metrics-row">
+            <div class="chart-box">
+                <h3>Resolution rate</h3>
+                <div style="display:flex; flex-direction:column; gap:20px; margin-top:10px;">
+                    <div>
+                        <div style="display:flex; justify-content:space-between; font-weight:600; font-size:0.9rem; margin-bottom:8px;">
+                            <span>Potholes</span>
+                            <span style="color:var(--danger)">72%</span>
+                        </div>
+                        <div style="width:100%; height:8px; background:#F1F5F9; border-radius:4px; overflow:hidden;">
+                            <div style="width:72%; height:100%; background:var(--danger); border-radius:4px;"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div style="display:flex; justify-content:space-between; font-weight:600; font-size:0.9rem; margin-bottom:8px;">
+                            <span>Streetlights</span>
+                            <span style="color:var(--blue-accent)">85%</span>
+                        </div>
+                        <div style="width:100%; height:8px; background:#F1F5F9; border-radius:4px; overflow:hidden;">
+                            <div style="width:85%; height:100%; background:var(--blue-accent); border-radius:4px;"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div style="display:flex; justify-content:space-between; font-weight:600; font-size:0.9rem; margin-bottom:8px;">
+                            <span>Solid Waste</span>
+                            <span style="color:var(--warning)">60%</span>
+                        </div>
+                        <div style="width:100%; height:8px; background:#F1F5F9; border-radius:4px; overflow:hidden;">
+                            <div style="width:60%; height:100%; background:var(--warning); border-radius:4px;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="chart-box" style="display: flex; flex-direction: column;">
+                <h3>Recent activity</h3>
+                <div style="flex:1; overflow-y:auto; max-height: 180px; display:flex; flex-direction:column; gap:15px;" id="recent-activity-list">
+                    <!-- Activities populated in JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. REPORT ISSUE VIEW -->
+    <div id="view-report" class="dashboard-content-area">
+        <div class="report-form-container">
+            <h2 style="font-weight:800; font-size: 1.8rem; margin-bottom: 10px; text-align: center;">Report New Issue</h2>
+            <p style="color: var(--text-muted); text-align:center; font-size:0.95rem; margin-bottom: 30px;">Describe the community issue. Geolocation is recognized automatically based on your location.</p>
+            <form id="report-issue-form" onsubmit="submitIssue(event)">
+                <div class="form-group">
+                    <label for="issue-title">Issue Title</label>
+                    <input type="text" id="issue-title" class="form-control" placeholder="e.g. Deep pothole near shell petrol bunk" required>
+                </div>
+                <div class="form-group">
+                    <label for="issue-category">Category</label>
+                    <select id="issue-category" class="form-control" required>
+                        <option value="Pothole">Pothole</option>
+                        <option value="Traffic">Traffic Jam</option>
+                        <option value="Accident">Accident</option>
+                        <option value="Waste">Solid Waste / Garbage Dump</option>
+                        <option value="Streetlight">Broken Streetlight</option>
+                        <option value="Water">Water Leak / Drainage Overflow</option>
+                        <option value="Custom">Custom / Other Problem</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="issue-description">Description</label>
+                    <textarea id="issue-description" class="form-control" rows="4" placeholder="Detail the issue (size, severity, warnings)..." required></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Geo-Location (GPS)</label>
+                    <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                        <input type="text" id="issue-location-name" class="form-control" placeholder="Address (automatically resolved)" readonly>
+                        <button type="button" class="btn btn-outline" style="color: var(--text-dark); border-color: var(--border-color);" onclick="getCurrentLocation()">
+                            <i class="fa-solid fa-location-crosshairs"></i> Locate
+                        </button>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                        <input type="text" id="issue-lat" class="form-control" placeholder="Latitude" readonly required>
+                        <input type="text" id="issue-lng" class="form-control" placeholder="Longitude" readonly required>
+                    </div>
+                    <p style="font-size:0.75rem; color: var(--text-muted); margin-top: 5px;"><i class="fa-solid fa-circle-info"></i> You can also double click on the Map tab to place a marker and report.</p>
+                </div>
+                <div class="form-group">
+                    <label>Upload Image (Optional)</label>
+                    <div class="image-preview-box" onclick="triggerImageUpload()">
+                        <span id="upload-placeholder"><i class="fa-solid fa-camera" style="font-size: 1.5rem; margin-bottom: 5px; display:block;"></i> Click to select an image</span>
+                        <img id="upload-preview" style="display:none;" />
+                    </div>
+                    <input type="file" id="issue-image-file" style="display:none;" accept="image/*" onchange="previewImage(event)">
+                </div>
+                <div class="modal-footer" style="justify-content: stretch;">
+                    <button type="submit" class="btn btn-primary" style="flex:1; padding: 14px;"><i class="fa-solid fa-paper-plane"></i> Submit & Generate Ticket</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. LIVE FEED VIEW -->
+    <div id="view-feed" class="dashboard-content-area">
+        <h2 style="font-weight:800; font-size:1.8rem; margin-bottom:25px;">Live Activities Feed</h2>
+        <div class="live-feed-list" id="feed-container">
+            <!-- Feed populated in JS -->
+        </div>
+    </div>
+
+    <!-- 4. MAP VIEW -->
+    <div id="view-map" class="map-section-full">
+        <div id="dashboard-map" style="width: 100%; height: 100%;"></div>
+        <button class="btn-floating-report" onclick="switchDashboardTab('report')">
+            <i class="fa-solid fa-circle-plus"></i> Report Here
+        </button>
+        
+        <!-- Sliding Details Drawer Panel -->
+        <div class="sliding-panel" id="detail-panel">
+            <div class="panel-header">
+                <h3 id="panel-title">Issue Details</h3>
+                <button onclick="closeSlidingPanel()" style="background:none; border:none; color:var(--white); font-size:1.4rem; cursor:pointer;">&times;</button>
+            </div>
+            <div class="panel-body">
+                <span class="issue-badge" id="panel-badge">Reported</span>
+                <h4 id="panel-issue-title" style="font-weight:700; font-size:1.25rem; margin-bottom:10px;">Deep Pothole</h4>
+                <p id="panel-issue-loc" style="font-size:0.85rem; color:var(--text-muted); margin-bottom:15px;"><i class="fa-solid fa-location-dot"></i> MG Road, Bengaluru</p>
+                <img src="" id="panel-issue-img" class="issue-image" style="display:none;" />
+                <p id="panel-issue-desc" style="line-height:1.6; font-size:0.95rem; margin-bottom:20px;">Detailed description of pothole.</p>
+                
+                <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:15px; border-bottom:1px solid var(--border-color);">
+                    <button class="btn btn-outline" onclick="upvoteSelectedIssue()" style="color:var(--text-dark); border-color:var(--border-color);">
+                        <i class="fa-regular fa-thumbs-up" style="color:var(--success)"></i> Upvote (<span id="panel-upvote-count">0</span>)
+                    </button>
+                    <span style="font-size:0.85rem; color:var(--text-muted); font-weight:600;" id="panel-reported-by">By: Citizen</span>
+                </div>
+
+                <!-- Resolve button for officials / admins -->
+                <div id="panel-official-actions" style="margin-top:15px; display:none;">
+                    <button class="btn btn-primary" onclick="resolveSelectedIssue()" style="width:100%; padding:12px; background:var(--success); box-shadow:none;"><i class="fa-solid fa-check"></i> Mark as Resolved</button>
+                </div>
+
+                <div class="comments-section">
+                    <h4 style="font-weight:700; font-size:1rem; margin-bottom:15px;"><i class="fa-solid fa-comments"></i> Resolution Plan & Comments</h4>
+                    <div id="panel-comments-list" style="max-height:300px; overflow-y:auto; padding-right:5px;">
+                        <!-- Comments pop in JS -->
+                    </div>
+                    <form id="comment-form" onsubmit="submitComment(event)" style="margin-top:15px; display:flex; gap:10px;">
+                        <input type="text" id="comment-text" class="form-control" placeholder="Add verification update..." required>
+                        <button type="submit" class="btn btn-primary" style="padding:10px 15px;"><i class="fa-solid fa-paper-plane"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. RANKINGS/LEADERBOARD VIEW -->
+    <div id="view-rankings" class="dashboard-content-area">
+        <div class="leaderboard-container">
+            <h2 style="font-weight:800; font-size:1.8rem; text-align:center; margin-bottom:10px;">Citizen Leaderboard</h2>
+            <p style="color:var(--text-muted); text-align:center; margin-bottom:30px;">Recognizing active citizens contributing to Bengaluru ward developments.</p>
+            <div class="leaderboard-list" id="leaderboard-container">
+                <!-- Leaderboard rows populated in JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL FOR RECEIPT (TICKET) -->
+    <div id="receipt-modal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3>Complaint Ticket Generated</h3>
+                <button class="modal-close" onclick="closeModal('receipt-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:0.95rem; margin-bottom:15px; text-align:center; font-weight:500;">Your ticket has been recorded and submitted to BBMP officials.</p>
+                <div class="receipt-box" id="ticket-receipt-content">
+                    <!-- Receipt details populated in JS -->
+                </div>
+                <div class="modal-footer" style="justify-content: center; margin-top:20px;">
+                    <button class="btn btn-primary" onclick="printReceipt()"><i class="fa-solid fa-print"></i> Print / Download</button>
+                    <button class="btn btn-outline" style="color:var(--text-dark); border-color:var(--border-color);" onclick="closeModal('receipt-modal')">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet Map JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- WebSocket Dependencies -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Core Application Logic -->
+    <script src="js/app.js"></script>
+    
+    <script>
+        // Start dashboard initializations
+        window.addEventListener('DOMContentLoaded', () => {
+            initDashboard();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fix My City - Bengaluru Citizen Platform</title>
+    
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom styling -->
+    <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+    <!-- Animated Loading Screen with AI Image -->
+    <div id="loading-screen">
+        <img src="images/ai_city_loading.png" alt="Smart City AI Loader" class="loader-bg-image">
+        <div class="loader-content">
+            <div class="loader-spinner"></div>
+            <h1 class="loader-logo">Fix<span>My</span>City</h1>
+            <div class="loader-text">AI Smart Infrastructure Bengaluru</div>
+        </div>
+    </div>
+
+    <!-- Unique Transitive Navigation Bar -->
+    <nav class="navbar">
+        <a href="#" class="logo" onclick="navigateToPage('landing-page')">
+            <i class="fa-solid fa-city" style="color: var(--cyan-accent); margin-right: 10px;"></i>
+            Fix<span>My</span>City
+        </a>
+        <ul class="nav-links">
+            <li><a href="#" id="nav-home" class="active" onclick="navigateToPage('landing-page')">Home</a></li>
+            <li><a href="#" id="nav-features" onclick="scrollToFeatures()">Features</a></li>
+            <li><a href="#" id="nav-live-map" onclick="navigateToPage('landing-map-page')">Live Map</a></li>
+        </ul>
+        <div class="nav-auth">
+            <button class="btn btn-outline" onclick="openModal('login-modal')">Login</button>
+            <button class="btn btn-primary" onclick="openModal('register-modal')">Register</button>
+        </div>
+    </nav>
+
+    <!-- Page Content Container -->
+    <main>
+        
+        <!-- LANDING PAGE VIEW -->
+        <div id="landing-page" class="page-container active">
+            <!-- Hero Section -->
+            <section class="hero-section">
+                <div class="hero-content">
+                    <h1>Fixing Bengaluru, <span>One Issue at a Time</span></h1>
+                    <p>Report civic issues—potholes, garbage blackspots, broken streetlights, traffic bottlenecks—instantly. Track resolution progress in real time with AI-powered task routing and community verification.</p>
+                    <div style="display: flex; gap: 15px;">
+                        <button class="btn btn-primary btn-lg" onclick="openModal('register-modal')">
+                            <i class="fa-solid fa-user-plus"></i> Join as Citizen
+                        </button>
+                        <button class="btn btn-outline btn-lg" onclick="navigateToPage('landing-map-page')">
+                            <i class="fa-solid fa-map-location-dot"></i> View Live Map
+                        </button>
+                    </div>
+                </div>
+                <!-- Landing Map Preview -->
+                <div class="hero-map-preview">
+                    <div id="preview-map" style="width: 100%; height: 100%;"></div>
+                    <div style="position: absolute; bottom: 15px; left: 15px; z-index: 1000; background: rgba(11, 19, 43, 0.9); padding: 10px 15px; border-radius: 12px; font-size: 0.85rem; color: var(--white); border: 1px solid rgba(255,255,255,0.1);">
+                        <i class="fa-solid fa-circle-dot" style="color: var(--cyan-accent); margin-right: 5px; animation: pulse 1s infinite;"></i> 
+                        Real-time Bengaluru Map
+                    </div>
+                </div>
+            </section>
+
+            <!-- Features Showcase Section -->
+            <section id="features" class="features-section">
+                <div class="section-title">
+                    <h2>Key Platform Features</h2>
+                    <p>Harnessing smart tech to bridge the gap between citizens and local governance.</p>
+                </div>
+                <div class="features-grid">
+                    <div class="feature-card">
+                        <div class="feature-icon">📸</div>
+                        <h3>Geo-tagged Reporting</h3>
+                        <p>Report issues with image/video uploads. Our system automatically captures GPS coordinates and reverse geocodes the exact Bengaluru address.</p>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-icon">🤖</div>
+                        <h3>AI-Powered Auto Resolution</h3>
+                        <p>If government officials don't respond to a ticket within 2 minutes, Gemini AI automatically generates a customized initial assessment and action plan.</p>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-icon">⚡</div>
+                        <h3>Real-time WebSockets</h3>
+                        <p>WebSocket streaming pushes new complaints and validation updates directly to maps and feeds instantly across all devices.</p>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-icon">🏆</div>
+                        <h3>Citizen Gamification</h3>
+                        <p>Earn reputation points and rise on the community leaderboard by reporting verified issues and upvoting/validating neighboring complaints.</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- LIVE MAP ONLY VIEW -->
+        <div id="landing-map-page" class="page-container" style="height: calc(100vh - 70px);">
+            <div style="width: 100%; height: 100%; position: relative;">
+                <div id="live-issues-map" style="width: 100%; height: 100%;"></div>
+                <div style="position: absolute; top: 20px; left: 60px; z-index: 1000; background: var(--white); padding: 15px; border-radius: 16px; box-shadow: var(--shadow-lg); width: 320px;">
+                    <h3 style="font-weight: 700; font-size: 1.1rem; margin-bottom: 8px;">Bengaluru Live Issues Map</h3>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.4; margin-bottom: 12px;">This map shows live reports submitted by citizens. Please log in to report a new pothole, accident, or traffic jam.</p>
+                    <div style="display:flex; flex-direction:column; gap:6px; font-size: 0.85rem;">
+                        <span style="display:flex; align-items:center; gap:8px;"><span style="width:12px; height:12px; border-radius:50%; background-color:var(--danger); display:inline-block;"></span> Potholes</span>
+                        <span style="display:flex; align-items:center; gap:8px;"><span style="width:12px; height:12px; border-radius:50%; background-color:#8B5CF6; display:inline-block;"></span> Accidents</span>
+                        <span style="display:flex; align-items:center; gap:8px;"><span style="width:12px; height:12px; border-radius:50%; background-color:var(--warning); display:inline-block;"></span> Traffic Bottlenecks</span>
+                        <span style="display:flex; align-items:center; gap:8px;"><span style="width:12px; height:12px; border-radius:50%; background-color:#10B981; display:inline-block;"></span> Solid Waste</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- LOGIN MODAL -->
+    <div id="login-modal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3>Account Login</h3>
+                <button class="modal-close" onclick="closeModal('login-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="login-form" onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label for="login-username">Username</label>
+                        <input type="text" id="login-username" class="form-control" placeholder="Enter username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Password</label>
+                        <input type="password" id="login-password" class="form-control" placeholder="Enter password" required>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline" onclick="closeModal('login-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Login</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- REGISTRATION MODAL -->
+    <div id="register-modal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3>Citizen Registration</h3>
+                <button class="modal-close" onclick="closeModal('register-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="register-form" onsubmit="handleRegister(event)">
+                    <div class="form-group">
+                        <label for="reg-username">Username</label>
+                        <input type="text" id="reg-username" class="form-control" placeholder="Choose a username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-email">Email Address</label>
+                        <input type="email" id="reg-email" class="form-control" placeholder="Choose an email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-password">Password</label>
+                        <input type="password" id="reg-password" class="form-control" placeholder="Create password" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-role">Account Type</label>
+                        <select id="reg-role" class="form-control" required>
+                            <option value="CITIZEN">Citizen</option>
+                            <option value="OFFICIAL">Government Ward Official (BBMP)</option>
+                            <option value="ADMIN">System Administrator</option>
+                        </select>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline" onclick="closeModal('register-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Register</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet Map JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- WebSocket Dependencies -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+    
+    <!-- Core Application Logic -->
+    <script src="js/app.js"></script>
+</body>
+</html>
